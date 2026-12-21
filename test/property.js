@@ -66,6 +66,13 @@ const char = fc.oneof(
 )
 const text = fc.array(char, { maxLength: 24 }).map((a) => a.join(''))
 
+// what multipart/form-data quoting escapes, and the escapes it reads
+const multipartText = fc
+  .array(fc.constantFrom('a', ' ', 'é', '"', '\r', '\n', '%', '%22', '%0D', '%0d', '%0A', '%0a', '%2', '%0'), {
+    maxLength: 12
+  })
+  .map((a) => a.join(''))
+
 const typeValue = fc.oneof(
   fc.constantFrom('attachment', 'inline', 'form-data', 'ATTACHMENT', 'x-custom', 'invalid;type', 'in line', ''),
   fc.constantFrom(undefined, null, 0, 42, true)
@@ -185,6 +192,14 @@ describe('create(filename, options)', () => {
       })
     )
   })
+
+  it('takes a fallback equal to the name as 2.0.1 does', () => {
+    check(
+      fc.property(text, (filename) => {
+        same('create', [filename, { fallback: filename }])
+      })
+    )
+  })
 })
 
 describe('parse(header, options)', () => {
@@ -224,6 +239,17 @@ describe('parse(header, options)', () => {
     )
   })
 
+  // multipart/form-data quoting: `%22`, `%0D` and `%0A` escapes in either
+  // case, which only `multipart: true` reads
+  it('reads multipart quoted values as 2.0.1 does', () => {
+    check(
+      fc.property(fc.array(fc.tuple(paramName, multipartText), { maxLength: 4 }), (pairs) => {
+        const h = 'form-data' + pairs.map(([n, v]) => '; ' + n + '="' + v + '"').join('')
+        same('parse', [h, { multipart: true }])
+      })
+    )
+  })
+
   it('throws as 2.0.1 does on values that are not strings', () => {
     for (const value of [undefined, null, 42, {}, ['attachment']]) same('parse', [value])
   })
@@ -237,6 +263,14 @@ describe('format(obj, options)', () => {
       })
     )
   })
+
+  it('writes multipart values as 2.0.1 does', () => {
+    check(
+      fc.property(fc.dictionary(paramName, multipartText, { maxKeys: 4 }), (parameters) => {
+        same('format', [{ type: 'form-data', parameters }, { multipart: true }])
+      })
+    )
+  })
 })
 
 describe('decodeExtended(str) and encodeExtended(str)', () => {
@@ -245,6 +279,15 @@ describe('decodeExtended(str) and encodeExtended(str)', () => {
       fc.property(fc.oneof(extValue, text, header), (str) => {
         same('decodeExtended', [str])
         same('encodeExtended', [str])
+      })
+    )
+  })
+
+  // UTF-8 values left raw, so that malformed escapes reach decodeURIComponent
+  it('decode raw UTF-8 values as 2.0.1 does', () => {
+    check(
+      fc.property(fc.constantFrom('UTF-8', 'utf-8', 'utf8'), text, (charset, value) => {
+        same('decodeExtended', [charset + "''" + value])
       })
     )
   })
