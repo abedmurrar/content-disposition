@@ -8,11 +8,31 @@
 
 Create and parse HTTP `Content-Disposition` header
 
+## This fork
+
+This is [abedmurrar/content-disposition](https://github.com/abedmurrar/content-disposition),
+a fork of [jshttp/content-disposition](https://github.com/jshttp/content-disposition)
+used by [abedmurrar/express](https://github.com/abedmurrar/express). The `2.x`
+branch gives exactly the result content-disposition 2.0.1 gives, for every
+input, and throws the same errors (a property test checks it against the npm
+package), and differs only in how it is built:
+
+  * strict TypeScript in `src/`, compiled to CommonJS `index.js` at the
+    package root (3.x is ESM-only; this stays CommonJS)
+  * Node.js 22 or newer, and no dependencies
+  * tests on `node:test`, with 100% coverage, and a benchmark against 2.0.1
+
+`master` mirrors upstream.
+
+It is not published to npm: abedmurrar/express vendors it.
+
 ## Installation
 
 ```sh
 $ npm install content-disposition
 ```
+
+(That installs upstream's package. This fork isn't on npm; see "This fork".)
 
 ## API
 
